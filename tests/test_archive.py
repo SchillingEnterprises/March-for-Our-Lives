@@ -267,7 +267,7 @@ class ResearchArchiveTests(unittest.TestCase):
         self.assertIn("vendor/sql.js/sql-wasm-inline.js", policy)
         self.assertIn('const SQL_JS_RUNTIME = "./vendor/sql.js/sql-wasm-inline.js";', worker)
         self.assertIn("bash scripts/vendor-sqljs.sh", workflow)
-        self.assertNotIn("jsDelivr", policy)
+        self.assertIn("does not request the runtime from jsDelivr", policy)
 
     def test_research_audit_checks_are_rendered_with_caveats(self):
         self.assertIn('id="quality-checks"', self.source)
