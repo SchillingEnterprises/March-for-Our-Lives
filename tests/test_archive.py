@@ -259,6 +259,16 @@ class ResearchArchiveTests(unittest.TestCase):
             with self.subTest(behavior=behavior):
                 self.assertIn(behavior, worker + app)
 
+    def test_security_policy_matches_the_vendored_same_origin_sqlite_runtime(self):
+        policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        worker = (ROOT / "db-worker.js").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+        self.assertIn("sql.js\u0060 1.17.0", policy)
+        self.assertIn("vendor/sql.js/sql-wasm-inline.js", policy)
+        self.assertIn('const SQL_JS_RUNTIME = "./vendor/sql.js/sql-wasm-inline.js";', worker)
+        self.assertIn("bash scripts/vendor-sqljs.sh", workflow)
+        self.assertIn("does not request the runtime from jsDelivr", policy)
+
     def test_research_audit_checks_are_rendered_with_caveats(self):
         self.assertIn('id="quality-checks"', self.source)
         self.assertIn("not proof that the source is wrong", self.source)
