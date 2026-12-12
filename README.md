@@ -1,5 +1,7 @@
 # March for Our Lives — History & Prevention
 
+[![CI](https://github.com/SchillingEnterprises/March-for-Our-Lives/actions/workflows/pages.yml/badge.svg)](https://github.com/SchillingEnterprises/March-for-Our-Lives/actions/workflows/pages.yml)
+
 A static, evidence-led guide to the history of firearm harm and prevention. It connects a limited 1966–2016 project archive with current federal public-health sources, research on firearm access and injury, historical context, and layered prevention strategies. The archive is an optional browser-based SQLite workbench—not the site's main evidence base and not an explanation of individual events.
 
 ## Run locally
@@ -72,3 +74,19 @@ The database has no populated legislative comparison: `NRA_vs_Legislation` and t
 ## Preservation and security
 
 The original databases, PDF, SQL reference, image, and license remain unchanged. See [SECURITY.md](SECURITY.md) for data-handling and responsible-use guidance.
+
+## Tech stack
+
+HTML · CSS · vanilla JavaScript · sql.js (browser-local SQLite).
+
+## Project structure
+
+`index.html` · `app.js` · `db-worker.js` · `src/` · `scripts/` · `tests/`.
+
+## Contributing
+
+Issues and pull requests are welcome. Keep changes small and reviewed, preserve historical/archival material unless a change explicitly targets it, never commit secrets or real `.env` values (use the example env file where one exists), and run the repository's existing checks before opening a pull request.
+
+## License
+
+Licensed under the [AGPL-3.0](LICENSE) license — see the `LICENSE` file for the full text.
