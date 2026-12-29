@@ -6,11 +6,17 @@ let SQL = null;
 let database = null;
 
 function quoteIdentifier(value) {
-  return `"${value.replaceAll('"', '""')}"`;
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
+
+/** Fail with a clear message instead of a TypeError when no database is open. */
+function requireDatabase() {
+  if (!database) throw new Error("No database is open. Load a database first.");
+  return database;
 }
 
 function searchClause(query, columns) {
-  if (!query) return { sql: "", parameters: [] };
+  if (!query || columns.length === 0) return { sql: "", parameters: [] };
   const predicates = columns.map((column) =>
     `instr(lower(CAST(${quoteIdentifier(column.name)} AS TEXT)), lower(?)) > 0`
   );
@@ -21,7 +27,7 @@ function searchClause(query, columns) {
 }
 
 function getColumns(table) {
-  return database.exec(`PRAGMA table_info(${quoteIdentifier(table)})`)[0]?.values.map((row) => ({
+  return requireDatabase().exec(`PRAGMA table_info(${quoteIdentifier(table)})`)[0]?.values.map((row) => ({
     name: row[1],
     type: row[2] || ""
   })) ?? [];
@@ -59,15 +65,17 @@ async function loadDatabase(buffer) {
 }
 
 function queryTable({ table, query, page, pageSize, sortColumn, sortDirection }) {
+  const safePage = Number.isInteger(page) && page >= 0 ? page : 0;
+  const safePageSize = Number.isInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, 1000) : 25;
   const columns = getColumns(table);
   const { where, orderBy, tableName } = getOrderedQuery(table, columns, query, sortColumn, sortDirection);
-  const rowCount = Number(database.exec(
+  const rowCount = Number(requireDatabase().exec(
     `SELECT COUNT(*) FROM ${tableName}${where.sql}`,
     where.parameters
   )[0]?.values[0]?.[0] ?? 0);
-  const result = database.exec(
+  const result = requireDatabase().exec(
     `SELECT * FROM ${tableName}${where.sql}${orderBy} LIMIT ? OFFSET ?`,
-    [...where.parameters, pageSize, page * pageSize]
+    [...where.parameters, safePageSize, safePage * safePageSize]
   )[0];
   return { columns, rowCount, rows: result?.values ?? [] };
 }
@@ -175,7 +183,7 @@ function getProfile({ table, columnName }) {
 function getStory({ table }) {
   const columns = getColumns(table);
   const tableName = quoteIdentifier(table);
-  const rowCount = Number(database.exec(`SELECT COUNT(*) FROM ${tableName}`)[0]?.values[0]?.[0] ?? 0);
+  const rowCount = Number(requireDatabase().exec(`SELECT COUNT(*) FROM ${tableName}`)[0]?.values[0]?.[0] ?? 0);
   const missingTerms = columns.map((column) => {
     const name = quoteIdentifier(column.name);
     return `SUM(CASE WHEN ${name} IS NULL OR trim(CAST(${name} AS TEXT)) = '' THEN 1 ELSE 0 END)`;
@@ -450,17 +458,18 @@ function csvCell(value) {
 }
 
 function exportCsv({ table, query, sortColumn, sortDirection, maxRows }) {
+  const safeMaxRows = Number.isInteger(maxRows) && maxRows > 0 ? maxRows : 10000;
   const columns = getColumns(table);
   const { where, orderBy, tableName } = getOrderedQuery(table, columns, query, sortColumn, sortDirection);
-  const count = Number(database.exec(
+  const count = Number(requireDatabase().exec(
     `SELECT COUNT(*) FROM ${tableName}${where.sql}`,
     where.parameters
   )[0]?.values[0]?.[0] ?? 0);
-  if (count > maxRows) {
-    throw new Error(`This export contains ${count.toLocaleString()} rows. Narrow your search to ${maxRows.toLocaleString()} rows or fewer before exporting.`);
+  if (count > safeMaxRows) {
+    throw new Error(`This export contains ${count.toLocaleString()} rows. Narrow your search to ${safeMaxRows.toLocaleString()} rows or fewer before exporting.`);
   }
 
-  const statement = database.prepare(`SELECT * FROM ${tableName}${where.sql}${orderBy}`);
+  const statement = requireDatabase().prepare(`SELECT * FROM ${tableName}${where.sql}${orderBy}`);
   const lines = [columns.map((column) => csvCell(column.name)).join(",")];
   try {
     statement.bind(where.parameters);
@@ -472,7 +481,7 @@ function exportCsv({ table, query, sortColumn, sortDirection, maxRows }) {
 }
 
 self.onmessage = async (event) => {
-  const { id, type, payload = {} } = event.data;
+  const { id, type, payload = {} } = event.data ?? {};
   try {
     let result;
     switch (type) {
@@ -492,7 +501,7 @@ self.onmessage = async (event) => {
         result = getStory(payload);
         break;
       case "integrity":
-        result = { result: database.exec("PRAGMA quick_check")[0]?.values[0]?.[0] ?? "no result" };
+        result = { result: requireDatabase().exec("PRAGMA quick_check")[0]?.values[0]?.[0] ?? "no result" };
         break;
       case "export":
         result = exportCsv(payload);
