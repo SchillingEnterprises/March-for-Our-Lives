@@ -615,7 +615,7 @@ tbody tr:hover { background: #f7f8f2; }
   }
 }
 
-@layer perfection {
+/* Perfection overrides (unlayered so they win over the originals above by source order) */
   :root { color-scheme: light dark; }
   .evidence-grid, .policy-grid, .prevention-grid { container-type: inline-size; container-name: cards; }
   @container cards (max-width: 520px) {
@@ -643,4 +643,4 @@ tbody tr:hover { background: #f7f8f2; }
     .button-primary { background:#2e6b54; color:#fff; }
   }
   @media print { .site-header, .site-nav, .hero-orbit, .hero-orbit-two { display: none !important; } }
-}
+
