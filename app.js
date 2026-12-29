@@ -54,7 +54,7 @@
   };
 
   state.worker.addEventListener("message", (event) => {
-    const request = state.requests.get(event.data.id);
+    const request = state.requests.get(event.data?.id);
     if (!request) return;
     state.requests.delete(event.data.id);
     if (event.data.error) request.reject(new Error(event.data.error));
@@ -72,7 +72,13 @@
     const id = ++state.nextRequestId;
     return new Promise((resolve, reject) => {
       state.requests.set(id, { resolve, reject });
-      state.worker.postMessage({ id, type, payload }, transfer);
+      try {
+        state.worker.postMessage({ id, type, payload }, transfer);
+      } catch (error) {
+        // A synchronous clone/transfer failure must not hang the caller.
+        state.requests.delete(id);
+        reject(error instanceof Error ? error : new Error("The database worker request could not be sent."));
+      }
     });
   }
 
@@ -236,15 +242,26 @@
     elements.profileChart.replaceChildren(svg, details);
   }
 
+  const numberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
   function formatNumber(value) {
-    return Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return numberFormatter.format(Number(value) || 0);
+  }
+
+  /** Largest entry count without spreading a potentially huge array. */
+  function maximumCount(entries) {
+    let maximum = 1;
+    for (const entry of entries) {
+      if (entry.count > maximum) maximum = entry.count;
+    }
+    return maximum;
   }
 
   function renderDateChart(entries) {
     const width = 900;
     const height = 300;
     const plot = { left: 62, top: 28, width: 806, height: 204 };
-    const maximum = Math.max(1, ...entries.map((entry) => entry.count));
+    const maximum = maximumCount(entries);
     const svg = chartShell(
       "Database records by year",
       `A bar chart of ${entries.length} calendar years. The vertical scale is the number of records in the selected database.`,
@@ -290,7 +307,7 @@
     const height = 300;
     const plot = { left: 62, top: 28, width: 806, height: 196 };
     const entries = distribution.entries;
-    const maximum = Math.max(1, ...entries.map((entry) => entry.count));
+    const maximum = maximumCount(entries);
     const svg = chartShell(
       "Numeric value distribution",
       `A histogram with ${entries.length} equal-width bins across the profiled sample.`,
@@ -336,7 +353,7 @@
     const height = Math.max(150, entries.length * rowHeight + 48);
     const left = 285;
     const barWidth = 540;
-    const maximum = Math.max(1, ...entries.map((entry) => entry.count));
+    const maximum = maximumCount(entries);
     const svg = chartShell(
       "Most frequent categories",
       `A horizontal bar chart of up to ${entries.length} categories in the profiled sample.`,
@@ -739,7 +756,8 @@
   });
 
   elements.pageSize.addEventListener("change", () => {
-    state.pageSize = Number(elements.pageSize.value);
+    const pageSize = Number.parseInt(elements.pageSize.value, 10);
+    state.pageSize = Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 25;
     state.page = 0;
     void updateResults();
   });
